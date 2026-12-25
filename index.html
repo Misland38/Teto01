@@ -52,6 +52,18 @@
 
     <main id="viewport">
       <canvas id="scene"></canvas>
+      <div id="viewBar" role="group" aria-label="Nézetek">
+        <button type="button" data-view="top" title="Felülnézet">Felül</button>
+        <button type="button" data-view="front" title="Elölnézet (dél felől)">Elöl</button>
+        <button type="button" data-view="back" title="Hátulnézet (észak felől)">Hátul</button>
+        <button type="button" data-view="left" title="Bal oldalnézet (nyugat felől)">Bal</button>
+        <button type="button" data-view="right" title="Jobb oldalnézet (kelet felől)">Jobb</button>
+        <span class="view-sep"></span>
+        <button type="button" data-view="iso-se" title="Izometrikus: délkelet">Iso DK</button>
+        <button type="button" data-view="iso-sw" title="Izometrikus: délnyugat">Iso DNy</button>
+        <button type="button" data-view="iso-ne" title="Izometrikus: északkelet">Iso ÉK</button>
+        <button type="button" data-view="iso-nw" title="Izometrikus: északnyugat">Iso ÉNy</button>
+      </div>
       <div id="measureLabel" hidden></div>
       <div id="statusBar">Kattints egy tetőlapra vagy ereszszakaszra a hajlásszög állításához.</div>
     </main>

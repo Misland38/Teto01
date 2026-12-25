@@ -79,3 +79,17 @@ html, body { margin: 0; height: 100%; font-family: "Segoe UI", system-ui, sans-s
   #panel { display: none; }
   .brand span { display: none; }
 }
+
+#viewBar {
+  position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 4px; align-items: center; flex-wrap: wrap; justify-content: center;
+  background: rgba(247, 249, 251, 0.92); border: 1px solid #d4dbe2; border-radius: 10px;
+  padding: 5px; box-shadow: 0 2px 10px rgba(38, 49, 61, 0.15); max-width: calc(100% - 20px);
+}
+#viewBar button {
+  border: 1px solid transparent; background: transparent; border-radius: 7px;
+  padding: 5px 9px; font-size: 12.5px; cursor: pointer; color: #33424f; white-space: nowrap;
+}
+#viewBar button:hover { background: #e0e7ee; }
+#viewBar button.active { background: #cfe0f2; border-color: #8fb4dd; }
+.view-sep { width: 1px; height: 20px; background: #d4dbe2; margin: 0 2px; }

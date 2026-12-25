@@ -580,6 +580,55 @@ document.getElementById('exportJsonBtn').addEventListener('click', () => {
   URL.revokeObjectURL(a.href);
 });
 
+// Nézetgombok: felül, elöl/hátul, oldalak, négy izometrikus sarok.
+// Irányok Three.js térben: +x kelet, +z dél, +y fel.
+const VIEWS = {
+  top: [0, 1, 0.0001],
+  front: [0, 0.12, 1],
+  back: [0, 0.12, -1],
+  left: [-1, 0.12, 0],
+  right: [1, 0.12, 0],
+  'iso-se': [1, 0.85, 1],
+  'iso-sw': [-1, 0.85, 1],
+  'iso-ne': [1, 0.85, -1],
+  'iso-nw': [-1, 0.85, -1],
+};
+let cameraTween = null;
+function setView(name) {
+  const dir = VIEWS[name];
+  if (!dir) return;
+  document.querySelectorAll('#viewBar button').forEach((b) => {
+    b.classList.toggle('active', b.dataset.view === name);
+  });
+  let radius = 8;
+  let center = new THREE.Vector3(0, 2, 0);
+  if (state.points.length >= 3) {
+    const xs = state.points.map((p) => p.x);
+    const ys = state.points.map((p) => p.y);
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+    const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    radius = Math.max(
+      (Math.max(...xs) - Math.min(...xs)) / 2,
+      (Math.max(...ys) - Math.min(...ys)) / 2,
+      4,
+    );
+    center = new THREE.Vector3(cx, state.eaveHeight, -cy);
+  }
+  const dist = Math.max(16, (radius / Math.tan((camera.fov * Math.PI) / 360)) * 1.15);
+  const direction = new THREE.Vector3(...dir).normalize();
+  cameraTween = {
+    fromPos: camera.position.clone(),
+    toPos: center.clone().addScaledVector(direction, dist),
+    fromTarget: controls.target.clone(),
+    toTarget: center,
+    start: performance.now(),
+    duration: 500,
+  };
+}
+document.querySelectorAll('#viewBar button').forEach((b) => {
+  b.addEventListener('click', () => setView(b.dataset.view));
+});
+
 function loadExample(name) {
   const ex = EXAMPLES[name];
   state.points = ex.points.map((p) => ({ ...p }));
@@ -603,6 +652,13 @@ loadExample('lshape');
 setTool('select');
 
 renderer.setAnimationLoop(() => {
+  if (cameraTween) {
+    const k = Math.min(1, (performance.now() - cameraTween.start) / cameraTween.duration);
+    const ease = 1 - Math.pow(1 - k, 3);
+    camera.position.lerpVectors(cameraTween.fromPos, cameraTween.toPos, ease);
+    controls.target.lerpVectors(cameraTween.fromTarget, cameraTween.toTarget, ease);
+    if (k >= 1) cameraTween = null;
+  }
   controls.update();
   renderer.render(scene, camera);
 });
