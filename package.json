@@ -1,1 +1,9 @@
-{"name":"teto01","private":true,"type":"module","scripts":{"test":"node --test tests/geometry.test.js","start":"python3 -m http.server 8000"}}
+{
+  "name": "teto01",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/geometry.test.js",
+    "start": "node server.js"
+  }
+}
