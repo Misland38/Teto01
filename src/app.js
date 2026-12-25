@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { computeRoof } from './geometry.js';
+import { layoutRafters } from './members.js';
 
 // Teto01 v0.1 – SketchUp-jellegű felület: nagy 3D tér, bal eszköztár,
 // ereszpoligon rajzolása a talajon, szakaszonkénti hajlásszög, weighted
@@ -43,6 +44,11 @@ const state = {
   points: [],
   pitches: [],
   eaveHeight: 3,
+  overhang: 0.6,
+  showRafters: true,
+  rafterSpacing: 0.9,
+  rafterWidth: 0.08,
+  rafterDepth: 0.2,
   selectedEdge: null,
   drawing: [],
   hoverPoint: null,
@@ -138,7 +144,7 @@ function rebuild() {
 
   let roof;
   try {
-    roof = computeRoof(state.points, state.pitches, { eaveHeight: state.eaveHeight });
+    roof = computeRoof(state.points, state.pitches, { eaveHeight: state.eaveHeight, overhang: state.overhang });
   } catch (err) {
     setStatus(`Hiba: ${err.message}`);
     return;
@@ -160,6 +166,33 @@ function rebuild() {
     wall.castShadow = true;
     wall.receiveShadow = true;
     modelGroup.add(wall);
+
+    // Oromfal feltöltése a gerincig, hogy ne legyen luk.
+    if (e.gable && e.profile && e.profile.length >= 2) {
+      const contour = [
+        new THREE.Vector2(0, 0),
+        new THREE.Vector2(e.len, 0),
+        ...[...e.profile].reverse().map((p) => new THREE.Vector2(p.u, p.z)),
+      ];
+      const tris = THREE.ShapeUtils.triangulateShape(contour, []);
+      const ex = (e.b.x - e.a.x) / e.len;
+      const ey = (e.b.y - e.a.y) / e.len;
+      const positions = [];
+      for (const tri of tris) {
+        for (const idx of tri) {
+          const c = contour[idx];
+          const v = toThree({ x: e.a.x + ex * c.x, y: e.a.y + ey * c.x, z: c.y });
+          positions.push(v.x, v.y, v.z);
+        }
+      }
+      const gGeo = new THREE.BufferGeometry();
+      gGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      gGeo.computeVertexNormals();
+      const gableWall = new THREE.Mesh(gGeo, wallMat);
+      gableWall.castShadow = true;
+      gableWall.receiveShadow = true;
+      modelGroup.add(gableWall);
+    }
 
     // Kattintható, vastag, láthatatlan szakasz az ereszvonalon
     const mid = aTop.clone().add(bTop).multiplyScalar(0.5);
@@ -232,11 +265,47 @@ function rebuild() {
     edgeList.appendChild(item);
   });
 
+  let rafterCount = 0;
+  let rafterLength = 0;
+  if (state.showRafters) {
+    const rafters = layoutRafters(roof, {
+      spacing: state.rafterSpacing,
+      width: state.rafterWidth,
+      depth: state.rafterDepth,
+    });
+    rafterCount = rafters.length;
+    const rafterMat = new THREE.MeshStandardMaterial({ color: 0xc9a06a });
+    for (const r of rafters) {
+      rafterLength += r.length;
+      const start = toThree(r.start);
+      const end = toThree(r.end);
+      const dir = end.clone().sub(start);
+      const len = dir.length();
+      dir.normalize();
+      const edge = roof.edges[r.edgeIndex];
+      const across = new THREE.Vector3(
+        (edge.b.x - edge.a.x) / edge.len, 0, -(edge.b.y - edge.a.y) / edge.len,
+      );
+      const normal = new THREE.Vector3().crossVectors(dir, across).normalize(); // a tetősík alá mutat
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(r.width, r.depth, len),
+        rafterMat,
+      );
+      const basis = new THREE.Matrix4().makeBasis(across, normal, dir);
+      mesh.quaternion.setFromRotationMatrix(basis);
+      mesh.position.copy(start).add(end).multiplyScalar(0.5)
+        .addScaledVector(normal, r.depth / 2);
+      mesh.castShadow = true;
+      modelGroup.add(mesh);
+    }
+  }
+
   stats.innerHTML = `
     <dt>Alaprajzi terület</dt><dd>${roof.planArea.toFixed(1)} m²</dd>
     <dt>Tetőfelület</dt><dd>${roof.roofArea.toFixed(1)} m²</dd>
     <dt>Gerincmagasság</dt><dd>${roof.ridgeHeight.toFixed(2)} m</dd>
-    <dt>Tetőlapok</dt><dd>${roof.faces.length} db</dd>`;
+    <dt>Tetőlapok</dt><dd>${roof.faces.length} db</dd>
+    <dt>Szarufák</dt><dd>${rafterCount} db · ${rafterLength.toFixed(1)} fm</dd>`;
   updateSelectedPanel(roof);
 }
 
@@ -471,6 +540,24 @@ document.getElementById('edgeGable').addEventListener('change', (event) => {
     : Number(document.getElementById('edgePitchNum').value) || 35;
   rebuild();
 });
+document.getElementById('overhang').addEventListener('input', (event) => {
+  state.overhang = Number(event.target.value) || 0;
+  rebuild();
+});
+document.getElementById('showRafters').addEventListener('change', (event) => {
+  state.showRafters = event.target.checked;
+  rebuild();
+});
+for (const [id, key] of [
+  ['rafterSpacing', 'rafterSpacing'],
+  ['rafterWidth', 'rafterWidth'],
+  ['rafterDepth', 'rafterDepth'],
+]) {
+  document.getElementById(id).addEventListener('input', (event) => {
+    state[key] = Number(event.target.value) || state[key];
+    rebuild();
+  });
+}
 document.getElementById('exportJsonBtn').addEventListener('click', () => {
   const data = {
     version: 1,

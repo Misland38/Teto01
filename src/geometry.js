@@ -77,6 +77,7 @@ function normalize(points, pitches) {
 
 export function computeRoof(inputPoints, inputPitches, options = {}) {
   const eaveHeight = options.eaveHeight ?? 0;
+  const overhang = options.overhang ?? 0;
   const error = validatePolygon(inputPoints);
   if (error) throw new Error(error);
 
@@ -489,6 +490,92 @@ export function computeRoof(inputPoints, inputPitches, options = {}) {
     ...[...nodes.values()].map((p) => p.z),
   );
 
+  // Ereszkinyúlás: minden lapot a saját síkjában meghosszabbítunk a kifelé
+  // eltolt ereszvonalig; a csípő-/vápavonalak meghosszabbítása adja az új sarkokat.
+  if (overhang > 0) {
+    for (const face of faces) {
+      const e = edges[face.edgeIndex];
+      if (!e || e.gable || face.points.length < 3) continue;
+      const pts = face.points;
+      // Az ereszél a lap első két pontja (a -> b).
+      const a = pts[0];
+      const b = pts[1];
+      if (Math.hypot(a.x - e.a.x, a.y - e.a.y) > 1e-6 ||
+          Math.hypot(b.x - e.b.x, b.y - e.b.y) > 1e-6) continue;
+      const out = { x: -e.nx, y: -e.ny };
+      const offA = { x: a.x + out.x * overhang, y: a.y + out.y * overhang };
+      const dir = { x: b.x - a.x, y: b.y - a.y };
+      const extend = (corner, inner) => {
+        // A corner->inner egyenes meghosszabbítása az eltolt ereszvonalig (alaprajzban).
+        const hx = corner.x - inner.x;
+        const hy = corner.y - inner.y;
+        const det = hx * dir.y - hy * dir.x;
+        if (Math.abs(det) < 1e-12) {
+          return {
+            x: corner.x + out.x * overhang,
+            y: corner.y + out.y * overhang,
+            z: corner.z - overhang * Math.tan((e.pitch * Math.PI) / 180),
+          };
+        }
+        const s = ((offA.x - corner.x) * dir.y - (offA.y - corner.y) * dir.x) / det;
+        return {
+          x: corner.x + hx * s,
+          y: corner.y + hy * s,
+          z: corner.z + (corner.z - inner.z) * s,
+        };
+      };
+      const newA = extend(a, pts[pts.length - 1]);
+      const newB = extend(b, pts[2]);
+      // Oromfalnál a lap az oromfalon túl is kinyúlik (oromkinyúlás).
+      const dirLen = Math.hypot(dir.x, dir.y);
+      const ux = dir.x / dirLen;
+      const uy = dir.y / dirLen;
+      if (edges[(e.index - 1 + n) % n].gable) {
+        newA.x -= ux * overhang;
+        newA.y -= uy * overhang;
+        pts[pts.length - 1] = {
+          ...pts[pts.length - 1],
+          x: pts[pts.length - 1].x - ux * overhang,
+          y: pts[pts.length - 1].y - uy * overhang,
+        };
+      }
+      if (edges[(e.index + 1) % n].gable) {
+        newB.x += ux * overhang;
+        newB.y += uy * overhang;
+        pts[2] = { ...pts[2], x: pts[2].x + ux * overhang, y: pts[2].y + uy * overhang };
+      }
+      face.points = [newA, newB, ...pts.slice(2)];
+      face.planArea = Math.abs(signedArea(face.points));
+      let nx = 0, ny = 0, nz = 0;
+      for (let i = 0; i < face.points.length; i++) {
+        const p = face.points[i];
+        const q = face.points[(i + 1) % face.points.length];
+        nx += (p.y - q.y) * (p.z + q.z);
+        ny += (p.z - q.z) * (p.x + q.x);
+        nz += (p.x - q.x) * (p.y + q.y);
+      }
+      face.area = Math.hypot(nx, ny, nz) / 2;
+    }
+  }
+
+  // Oromfal-profil: a skeleton csomópontjai az oromfal szakaszán, a fal
+  // gerincig való feltöltéséhez.
+  function gableProfile(e) {
+    const pts = [];
+    for (const p of nodes.values()) {
+      const ex = e.b.x - e.a.x;
+      const ey = e.b.y - e.a.y;
+      const u = ((p.x - e.a.x) * ex + (p.y - e.a.y) * ey) / (e.len * e.len);
+      if (u < -1e-9 || u > 1 + 1e-9) continue;
+      const px = e.a.x + ex * u;
+      const py = e.a.y + ey * u;
+      if (Math.hypot(p.x - px, p.y - py) > 1e-7) continue;
+      pts.push({ x: p.x, y: p.y, z: p.z, u: u * e.len });
+    }
+    pts.sort((p, q) => p.u - q.u);
+    return pts;
+  }
+
   return {
     points,
     pitches,
@@ -499,6 +586,9 @@ export function computeRoof(inputPoints, inputPitches, options = {}) {
       len: e.len,
       pitch: e.pitch,
       gable: e.gable,
+      nx: e.nx,
+      ny: e.ny,
+      profile: e.gable ? gableProfile(e) : null,
     })),
     faces,
     skeletonEdges: graphEdges

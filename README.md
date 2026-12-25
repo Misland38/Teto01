@@ -32,13 +32,19 @@ hajlásszögekkel, oromfal, sátortető, L alak homorú sarokkal.
 - `src/app.js` – Three.js 3D nézet, rajzolás, kiválasztás, panel.
 - `index.html`, `src/styles.css` – felület.
 
+## Megvalósítva
+
+- Ereszpoligon rajzolása, szakaszonkénti hajlásszög és oromfal-jelölés;
+  az oromfal a gerincig fel van töltve fallal.
+- Ereszkinyúlás (alapból 0,6 m), oromkinyúlással együtt.
+- Szarufakiosztás állítható osztással és keresztmetszettel; minden szarufa
+  műveletlistát kap (vágások fűrésszel), ez a BTL-export alapja.
+
 ## Következő lépések
 
-1. Ereszkinyúlás (a poligon kifelé tolása a skeleton előtt).
-2. Szarufakiosztás és elemgenerálás.
-3. Műveletközpontú elemmodell: minden megmunkálás típussal és szerszámmal
-   (fúrás fúróval, vágás fűrésszel).
-4. BTL-export a Weinmann gerendaszabászra, később BVN a Hundegger K1-re.
-5. Dormer és becsatlakozó tetősíkok külön poligonról, síkösszemetszéssel.
+1. Szelemenek, gerincgerenda, vápaszarufák; madárszáj és csatlakozások
+   a műveletlistában.
+2. BTL-export a Weinmann gerendaszabászra, később BVN a Hundegger K1-re.
+3. Dormer és becsatlakozó tetősíkok külön poligonról, síkösszemetszéssel.
 
 Tervezési segédlet: statikai méretezést és engedélyezési tervet nem helyettesít.
