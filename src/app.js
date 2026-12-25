@@ -615,11 +615,11 @@ document.getElementById('exportJsonBtn').addEventListener('click', () => {
 // Nézetgombok: felül, elöl/hátul, oldalak, négy izometrikus sarok.
 // Irányok Three.js térben: +x kelet, +z dél, +y fel.
 const VIEWS = {
-  top: [0, 1, 0.0001],
-  front: [0, 0.12, 1],
-  back: [0, 0.12, -1],
-  left: [-1, 0.12, 0],
-  right: [1, 0.12, 0],
+  top: [0, 1, 0.000001],
+  front: [0, 0, 1],
+  back: [0, 0, -1],
+  left: [-1, 0, 0],
+  right: [1, 0, 0],
   'iso-se': [1, 0.85, 1],
   'iso-sw': [-1, 0.85, 1],
   'iso-ne': [1, 0.85, -1],
