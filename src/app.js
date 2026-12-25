@@ -64,7 +64,6 @@ renderer.shadowMap.enabled = false;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xcfe3f2);
-scene.fog = new THREE.Fog(0xcfe3f2, 80, 220);
 
 // Ortografikus kamera: nincs perspektíva-torzítás, a nézetek tiszták,
 // mint egy 2D rajz. A viewSize a látható tér félmagassága méterben.
@@ -74,7 +73,7 @@ camera.position.set(30, 26, 34);
 
 const controls = new OrbitControls(camera, canvas);
 controls.target.set(0, 2, 0);
-controls.maxPolarAngle = Math.PI / 2 - 0.02;
+controls.maxPolarAngle = Math.PI; // vízszintes nézet és az alá forgatás is engedett
 controls.enableDamping = true;
 
 scene.add(new THREE.HemisphereLight(0xffffff, 0x8a9a6a, 0.95));
@@ -88,14 +87,7 @@ sun.shadow.camera.top = 30;
 sun.shadow.camera.bottom = -30;
 scene.add(sun);
 
-// Talaj + rács + tengelyek (SketchUp-színek: piros X, zöld Y, kék fel)
-const ground = new THREE.Mesh(
-  new THREE.PlaneGeometry(300, 300),
-  new THREE.MeshStandardMaterial({ color: 0xb9c8a8 }),
-);
-ground.rotation.x = -Math.PI / 2;
-ground.receiveShadow = true;
-scene.add(ground);
+// Rács + tengelyek (SketchUp-színek: piros X, zöld Y, kék fel)
 const grid = new THREE.GridHelper(80, 80, 0x8fa3b5, 0xaebfcf);
 grid.position.y = 0.01;
 grid.material.transparent = true;
