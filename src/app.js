@@ -154,46 +154,10 @@ function rebuild() {
   state.points = roof.points;
   state.pitches = roof.pitches;
 
-  // Falak az ereszvonalig
-  const wallMat = new THREE.MeshStandardMaterial({ color: 0xf2ead8, side: THREE.DoubleSide });
+  // Falak nincsenek: csak a tetősíkok és a bepakolt fák látszanak.
   for (const e of roof.edges) {
-    const a = toThree({ ...e.a, z: 0 });
-    const b = toThree({ ...e.b, z: 0 });
     const aTop = toThree({ ...e.a, z: state.eaveHeight });
     const bTop = toThree({ ...e.b, z: state.eaveHeight });
-    const geo = new THREE.BufferGeometry().setFromPoints([a, b, bTop, a, bTop, aTop]);
-    geo.computeVertexNormals();
-    const wall = new THREE.Mesh(geo, wallMat);
-    wall.castShadow = true;
-    wall.receiveShadow = true;
-    modelGroup.add(wall);
-
-    // Oromfal feltöltése a gerincig, hogy ne legyen luk.
-    if (e.gable && e.profile && e.profile.length >= 2) {
-      const contour = [
-        new THREE.Vector2(0, 0),
-        new THREE.Vector2(e.len, 0),
-        ...[...e.profile].reverse().map((p) => new THREE.Vector2(p.u, p.z)),
-      ];
-      const tris = THREE.ShapeUtils.triangulateShape(contour, []);
-      const ex = (e.b.x - e.a.x) / e.len;
-      const ey = (e.b.y - e.a.y) / e.len;
-      const positions = [];
-      for (const tri of tris) {
-        for (const idx of tri) {
-          const c = contour[idx];
-          const v = toThree({ x: e.a.x + ex * c.x, y: e.a.y + ey * c.x, z: c.y });
-          positions.push(v.x, v.y, v.z);
-        }
-      }
-      const gGeo = new THREE.BufferGeometry();
-      gGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-      gGeo.computeVertexNormals();
-      const gableWall = new THREE.Mesh(gGeo, wallMat);
-      gableWall.castShadow = true;
-      gableWall.receiveShadow = true;
-      modelGroup.add(gableWall);
-    }
 
     // Kattintható, vastag, láthatatlan szakasz az ereszvonalon
     const mid = aTop.clone().add(bTop).multiplyScalar(0.5);
