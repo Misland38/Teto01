@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { computeRoof } from './geometry.js';
-import { layoutRafters } from './members.js';
+import { purlinSegment, PURLIN_TYPES } from './purlins.js';
 
 // Teto01 v0.1 – SketchUp-jellegű felület: nagy 3D tér, bal eszköztár,
 // ereszpoligon rajzolása a talajon, szakaszonkénti hajlásszög, weighted
@@ -45,11 +45,9 @@ const state = {
   pitches: [],
   eaveHeight: 3,
   overhang: 0.6,
-  showRafters: true,
   showRoofPlanes: true,
-  rafterSpacing: 0.9,
-  rafterWidth: 0.08,
-  rafterDepth: 0.2,
+  purlins: [],
+  nextPurlinId: 1,
   selectedEdge: null,
   drawing: [],
   hoverPoint: null,
@@ -241,6 +239,9 @@ function rebuild() {
         color: selected ? 0xe08a3c : ROOF_COLORS[face.edgeIndex % ROOF_COLORS.length],
         side: THREE.DoubleSide,
         flatShading: true,
+        transparent: true,
+        opacity: 0.45,
+        depthWrite: false,
       }),
     );
     mesh.castShadow = true;
@@ -268,39 +269,52 @@ function rebuild() {
     edgeList.appendChild(item);
   });
 
-  let rafterCount = 0;
-  let rafterLength = 0;
-  if (state.showRafters) {
-    const rafters = layoutRafters(roof, {
-      spacing: state.rafterSpacing,
-      width: state.rafterWidth,
-      depth: state.rafterDepth,
+  // Kézzel bepakolt szelemenek (Szaruzat fül)
+  const purlinList = document.getElementById('purlinList');
+  purlinList.innerHTML = '';
+  let purlinLength = 0;
+  const purlinMat = new THREE.MeshStandardMaterial({ color: 0xc9a06a });
+  for (const purlin of state.purlins) {
+    const seg = purlinSegment(roof, purlin, state.eaveHeight);
+    const item = document.createElement('div');
+    item.className = 'purlin-item';
+    const label = seg
+      ? `${PURLIN_TYPES[purlin.type]} · ${seg.length.toFixed(2)} m`
+      : `${PURLIN_TYPES[purlin.type]} · nem helyezhető el`;
+    item.innerHTML = `<span>${label}</span>`;
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.textContent = '✕';
+    del.title = 'Törlés';
+    del.addEventListener('click', () => {
+      state.purlins = state.purlins.filter((p) => p.id !== purlin.id);
+      rebuild();
     });
-    rafterCount = rafters.length;
-    const rafterMat = new THREE.MeshStandardMaterial({ color: 0xc9a06a });
-    for (const r of rafters) {
-      rafterLength += r.length;
-      const start = toThree(r.start);
-      const end = toThree(r.end);
-      const dir = end.clone().sub(start);
-      const len = dir.length();
-      dir.normalize();
-      const edge = roof.edges[r.edgeIndex];
-      const across = new THREE.Vector3(
-        (edge.b.x - edge.a.x) / edge.len, 0, -(edge.b.y - edge.a.y) / edge.len,
-      );
-      const normal = new THREE.Vector3().crossVectors(dir, across).normalize(); // a tetősík alá mutat
-      const mesh = new THREE.Mesh(
-        new THREE.BoxGeometry(r.width, r.depth, len),
-        rafterMat,
-      );
-      const basis = new THREE.Matrix4().makeBasis(across, normal, dir);
-      mesh.quaternion.setFromRotationMatrix(basis);
-      mesh.position.copy(start).add(end).multiplyScalar(0.5)
-        .addScaledVector(normal, r.depth / 2);
-      mesh.castShadow = true;
-      modelGroup.add(mesh);
-    }
+    item.appendChild(del);
+    purlinList.appendChild(item);
+    if (!seg) continue;
+    purlinLength += seg.length;
+    const startV = toThree(seg.start);
+    const endV = toThree(seg.end);
+    const dir = endV.clone().sub(startV);
+    const len = dir.length();
+    dir.normalize();
+    const up = new THREE.Vector3(0, 1, 0);
+    const side = new THREE.Vector3().crossVectors(up, dir).normalize();
+    const realUp = new THREE.Vector3().crossVectors(dir, side).normalize();
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(purlin.width, purlin.height, len),
+      purlinMat,
+    );
+    mesh.quaternion.setFromRotationMatrix(
+      new THREE.Matrix4().makeBasis(side, realUp, dir),
+    );
+    mesh.position.copy(startV).add(endV).multiplyScalar(0.5);
+    mesh.castShadow = true;
+    modelGroup.add(mesh);
+  }
+  if (state.purlins.length === 0) {
+    purlinList.innerHTML = '<p class="note" style="margin-top:0">Még nincs bepakolt fa.</p>';
   }
 
   stats.innerHTML = `
@@ -308,7 +322,7 @@ function rebuild() {
     <dt>Tetőfelület</dt><dd>${roof.roofArea.toFixed(1)} m²</dd>
     <dt>Gerincmagasság</dt><dd>${roof.ridgeHeight.toFixed(2)} m</dd>
     <dt>Tetőlapok</dt><dd>${roof.faces.length} db</dd>
-    <dt>Szarufák</dt><dd>${rafterCount} db · ${rafterLength.toFixed(1)} fm</dd>`;
+    <dt>Szelemenek</dt><dd>${state.purlins.length} db · ${purlinLength.toFixed(1)} fm</dd>`;
   updateSelectedPanel(roof);
 }
 
@@ -507,6 +521,7 @@ document.getElementById('undoPointBtn').addEventListener('click', () => {
 document.getElementById('clearBtn').addEventListener('click', () => {
   state.points = [];
   state.pitches = [];
+  state.purlins = [];
   state.drawing = [];
   state.selectedEdge = null;
   rebuildDrawPreview();
@@ -551,26 +566,77 @@ document.getElementById('showRoofPlanes').addEventListener('change', (event) => 
   state.showRoofPlanes = event.target.checked;
   rebuild();
 });
-document.getElementById('showRafters').addEventListener('change', (event) => {
-  state.showRafters = event.target.checked;
-  rebuild();
-});
-for (const [id, key] of [
-  ['rafterSpacing', 'rafterSpacing'],
-  ['rafterWidth', 'rafterWidth'],
-  ['rafterDepth', 'rafterDepth'],
-]) {
-  document.getElementById(id).addEventListener('input', (event) => {
-    state[key] = Number(event.target.value) || state[key];
-    rebuild();
-  });
+
+// Fülek: Tető / Szaruzat
+function setTab(name) {
+  document.getElementById('tabRoof').hidden = name !== 'roof';
+  document.getElementById('tabSzaruzat').hidden = name !== 'szaruzat';
+  document.getElementById('tabBtnRoof').classList.toggle('active', name === 'roof');
+  document.getElementById('tabBtnSzaruzat').classList.toggle('active', name === 'szaruzat');
+  if (name === 'szaruzat') {
+    setStatus('Szaruzat: válassz ki egy tetőlapot vagy ereszszakaszt, aztán tedd be a szelement.');
+  }
 }
+document.getElementById('tabBtnRoof').addEventListener('click', () => setTab('roof'));
+document.getElementById('tabBtnSzaruzat').addEventListener('click', () => setTab('szaruzat'));
+
+bindPitchPair('purlinFraction', 'purlinFractionNum', () => {});
+
+function purlinSection() {
+  return {
+    width: Number(document.getElementById('purlinWidth').value) || 0.14,
+    height: Number(document.getElementById('purlinHeight').value) || 0.18,
+  };
+}
+function addPurlin(purlin) {
+  state.purlins.push({ id: state.nextPurlinId++, rafterDepth: 0.2, ...purlinSection(), ...purlin });
+  rebuild();
+}
+document.getElementById('addTalpBtn').addEventListener('click', () => {
+  if (state.selectedEdge == null) {
+    setStatus('Előbb válassz ki egy ereszszakaszt a 3D térben.');
+    return;
+  }
+  addPurlin({ type: 'talp', edgeIndex: state.selectedEdge });
+  setStatus('Talpszelemen betéve a kiválasztott szakaszra.');
+});
+document.getElementById('addKozepBtn').addEventListener('click', () => {
+  if (state.selectedEdge == null) {
+    setStatus('Előbb válassz ki egy tetőlapot a 3D térben.');
+    return;
+  }
+  addPurlin({
+    type: 'kozep',
+    edgeIndex: state.selectedEdge,
+    fraction: Number(document.getElementById('purlinFractionNum').value) || 0.5,
+  });
+  setStatus('Középszelemen betéve a kiválasztott lap alá.');
+});
+document.getElementById('addTarejBtn').addEventListener('click', () => {
+  if (state.points.length < 3) return;
+  const roof = computeRoof(state.points, state.pitches, {
+    eaveHeight: state.eaveHeight,
+    overhang: state.overhang,
+  });
+  const ridges = roof.skeletonEdges.filter((e) => e.kind === 'ridge');
+  if (ridges.length === 0) {
+    setStatus('Ennek a tetőnek nincs gerincvonala (csúcsban fut össze).');
+    return;
+  }
+  for (const r of ridges) {
+    addPurlin({ type: 'tarej', a: { x: r.a.x, y: r.a.y }, b: { x: r.b.x, y: r.b.y } });
+  }
+  setStatus(`Taréjszelemen betéve ${ridges.length} gerincszakaszra.`);
+});
+
 document.getElementById('exportJsonBtn').addEventListener('click', () => {
   const data = {
     version: 1,
     eaveHeight: state.eaveHeight,
     points: state.points,
     pitches: state.pitches,
+    overhang: state.overhang,
+    purlins: state.purlins,
   };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
@@ -633,6 +699,7 @@ function loadExample(name) {
   const ex = EXAMPLES[name];
   state.points = ex.points.map((p) => ({ ...p }));
   state.pitches = ex.pitches.slice();
+  state.purlins = [];
   state.selectedEdge = null;
   state.drawing = [];
   rebuildDrawPreview();

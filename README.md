@@ -37,13 +37,14 @@ hajlásszögekkel, oromfal, sátortető, L alak homorú sarokkal.
 - Ereszpoligon rajzolása, szakaszonkénti hajlásszög és oromfal-jelölés;
   az oromfal a gerincig fel van töltve fallal.
 - Ereszkinyúlás (alapból 0,6 m), oromkinyúlással együtt.
-- Szarufakiosztás állítható osztással és keresztmetszettel; minden szarufa
-  műveletlistát kap (vágások fűrésszel), ez a BTL-export alapja.
+- Külön Szaruzat fül kézi fapakolással, áttetsző tetősíkokkal. Automata
+  szarufa nincs: először szelemenek tehetők be (talp-, közép- és
+  taréjszelemen), paraméteresen, a tető módosítását követve.
 
 ## Következő lépések
 
-1. Szelemenek, gerincgerenda, vápaszarufák; madárszáj és csatlakozások
-   a műveletlistában.
+1. Szarufák kézi bepakolása a Szaruzat fülön, madárszájjal és
+   csatlakozásokkal, műveletlistával.
 2. BTL-export a Weinmann gerendaszabászra, később BVN a Hundegger K1-re.
 3. Dormer és becsatlakozó tetősíkok külön poligonról, síkösszemetszéssel.
 

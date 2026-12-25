@@ -80,8 +80,6 @@ test('önmetsző poligon hibát ad', () => {
   assert.throws(() => computeRoof(bowtie, [35, 35, 35, 35]));
 });
 
-import { layoutRafters } from '../src/members.js';
-
 test('oromfal-profil felmegy a gerincig', () => {
   const roof = computeRoof(rect, [30, null, 45, null], { eaveHeight: 3 });
   const profile = roof.edges[1].profile;
@@ -98,14 +96,26 @@ test('ereszkinyúlás: a lapok az eltolt ereszvonalig érnek', () => {
   assert.ok(Math.abs(eaveZ - (3 - 0.6 * Math.tan((35 * Math.PI) / 180))) < 1e-6);
 });
 
-test('szarufakiosztás oromfalas tetőn', () => {
+
+import { purlinSegment } from '../src/purlins.js';
+
+test('szelemenek: talp, közép és taréj helye', () => {
   const roof = computeRoof(rect, [35, null, 35, null], { eaveHeight: 3, overhang: 0.6 });
-  const rafters = layoutRafters(roof, { spacing: 1.0 });
-  // 11,2 m ereszhossz, 1 m osztás: 11 szarufa oldalanként.
-  assert.equal(rafters.length, 22);
-  for (const r of rafters) {
-    assert.ok(r.length > 3);
-    assert.equal(r.operations.length, 2);
-    assert.ok(r.operations.every((op) => op.tool === 'saw'));
-  }
+  const talp = purlinSegment(roof, { type: 'talp', edgeIndex: 0, width: 0.14, height: 0.18 }, 3);
+  assert.ok(Math.abs(talp.length - 10) < 1e-9);
+  assert.ok(Math.abs(talp.start.z - (3 - 0.09)) < 1e-9);
+  const kozep = purlinSegment(
+    roof,
+    { type: 'kozep', edgeIndex: 0, fraction: 0.5, width: 0.14, height: 0.18, rafterDepth: 0.2 },
+    3,
+  );
+  assert.ok(kozep.length > 10); // oromkinyúlással együtt
+  assert.ok(kozep.start.z > 3);
+  const ridge = roof.skeletonEdges.find((e) => e.kind === 'ridge');
+  const tarej = purlinSegment(
+    roof,
+    { type: 'tarej', a: ridge.a, b: ridge.b, width: 0.14, height: 0.18, rafterDepth: 0.2 },
+    3,
+  );
+  assert.ok(Math.abs(tarej.start.z - (roof.ridgeHeight - 0.29)) < 1e-6);
 });

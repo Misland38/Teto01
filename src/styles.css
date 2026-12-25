@@ -93,3 +93,24 @@ html, body { margin: 0; height: 100%; font-family: "Segoe UI", system-ui, sans-s
 #viewBar button:hover { background: #e0e7ee; }
 #viewBar button.active { background: #cfe0f2; border-color: #8fb4dd; }
 .view-sep { width: 1px; height: 20px; background: #d4dbe2; margin: 0 2px; }
+
+#tabs { display: flex; gap: 4px; margin-bottom: 14px; }
+.tab {
+  flex: 1; padding: 8px 0; border: 1px solid #d4dbe2; border-radius: 8px;
+  background: #eef1f4; cursor: pointer; font-size: 14px; font-weight: 600; color: #33424f;
+}
+.tab.active { background: #cfe0f2; border-color: #8fb4dd; }
+.purlin-buttons { display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px; }
+.purlin-buttons button {
+  padding: 9px; border: 1px solid #8fb4dd; border-radius: 8px; background: #e8f1fa;
+  cursor: pointer; font-size: 14px; color: #26313d; text-align: left;
+}
+.purlin-buttons button:hover { background: #cfe0f2; }
+.purlin-item {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 6px 9px; border: 1px solid #d4dbe2; border-radius: 6px; background: #fff;
+  font-size: 13px; margin-bottom: 4px;
+}
+.purlin-item button {
+  border: none; background: transparent; color: #b03a2e; cursor: pointer; font-size: 15px;
+}
