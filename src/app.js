@@ -60,15 +60,17 @@ const measureLabel = document.getElementById('measureLabel');
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = false;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xcfe3f2);
 scene.fog = new THREE.Fog(0xcfe3f2, 80, 220);
 
-const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 500);
-camera.position.set(18, 16, 20);
+// Ortografikus kamera: nincs perspektíva-torzítás, a nézetek tiszták,
+// mint egy 2D rajz. A viewSize a látható tér félmagassága méterben.
+let viewSize = 11;
+const camera = new THREE.OrthographicCamera(-11, 11, 11, -11, -300, 600);
+camera.position.set(30, 26, 34);
 
 const controls = new OrbitControls(camera, canvas);
 controls.target.set(0, 2, 0);
@@ -78,7 +80,7 @@ controls.enableDamping = true;
 scene.add(new THREE.HemisphereLight(0xffffff, 0x8a9a6a, 0.95));
 const sun = new THREE.DirectionalLight(0xffffff, 1.6);
 sun.position.set(25, 35, 15);
-sun.castShadow = true;
+sun.castShadow = false;
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.camera.left = -30;
 sun.shadow.camera.right = 30;
@@ -680,13 +682,16 @@ function setView(name) {
     );
     center = new THREE.Vector3(cx, state.eaveHeight, -cy);
   }
-  const dist = Math.max(16, (radius / Math.tan((camera.fov * Math.PI) / 360)) * 1.15);
+  const aspect = viewport.clientWidth / Math.max(1, viewport.clientHeight);
+  const fitSize = Math.max(radius * 1.25, (radius * 1.25) / aspect);
   const direction = new THREE.Vector3(...dir).normalize();
   cameraTween = {
     fromPos: camera.position.clone(),
-    toPos: center.clone().addScaledVector(direction, dist),
+    toPos: center.clone().addScaledVector(direction, 60),
     fromTarget: controls.target.clone(),
     toTarget: center,
+    fromViewSize: viewSize,
+    toViewSize: fitSize,
     start: performance.now(),
     duration: 500,
   };
@@ -706,12 +711,19 @@ function loadExample(name) {
   rebuild();
 }
 
+function applyViewSize() {
+  const aspect = viewport.clientWidth / Math.max(1, viewport.clientHeight);
+  camera.left = -viewSize * aspect;
+  camera.right = viewSize * aspect;
+  camera.top = viewSize;
+  camera.bottom = -viewSize;
+  camera.updateProjectionMatrix();
+}
 function resize() {
   const w = viewport.clientWidth;
   const h = viewport.clientHeight;
   renderer.setSize(w, h, false);
-  camera.aspect = w / h;
-  camera.updateProjectionMatrix();
+  applyViewSize();
 }
 window.addEventListener('resize', resize);
 resize();
@@ -724,6 +736,9 @@ renderer.setAnimationLoop(() => {
     const ease = 1 - Math.pow(1 - k, 3);
     camera.position.lerpVectors(cameraTween.fromPos, cameraTween.toPos, ease);
     controls.target.lerpVectors(cameraTween.fromTarget, cameraTween.toTarget, ease);
+    viewSize = cameraTween.fromViewSize +
+      (cameraTween.toViewSize - cameraTween.fromViewSize) * ease;
+    applyViewSize();
     if (k >= 1) cameraTween = null;
   }
   controls.update();
