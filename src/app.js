@@ -46,6 +46,7 @@ const state = {
   eaveHeight: 3,
   overhang: 0.6,
   showRafters: true,
+  showRoofPlanes: true,
   rafterSpacing: 0.9,
   rafterWidth: 0.08,
   rafterDepth: 0.2,
@@ -244,6 +245,7 @@ function rebuild() {
     );
     mesh.castShadow = true;
     mesh.receiveShadow = true;
+    mesh.visible = state.showRoofPlanes;
     mesh.userData.edgeIndex = face.edgeIndex;
     modelGroup.add(mesh);
     pickMeshes.push(mesh);
@@ -252,6 +254,7 @@ function rebuild() {
       new THREE.BufferGeometry().setFromPoints(face.points.map(toThree)),
       new THREE.LineBasicMaterial({ color: 0x5d2a1e }),
     );
+    outline.visible = state.showRoofPlanes;
     modelGroup.add(outline);
   }
 
@@ -542,6 +545,10 @@ document.getElementById('edgeGable').addEventListener('change', (event) => {
 });
 document.getElementById('overhang').addEventListener('input', (event) => {
   state.overhang = Number(event.target.value) || 0;
+  rebuild();
+});
+document.getElementById('showRoofPlanes').addEventListener('change', (event) => {
+  state.showRoofPlanes = event.target.checked;
   rebuild();
 });
 document.getElementById('showRafters').addEventListener('change', (event) => {
